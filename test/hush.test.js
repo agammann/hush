@@ -11,6 +11,17 @@ test('rejects missing selector',()=>assert.throws(()=>validate({name:'x',steps:[
 test('escapes report content',()=>assert.ok(!html({name:'<script>',status:'passed',started:'now',steps:[]}).includes('<script>')));
 test('writes blocked setup report',()=>workspace(async(root,out)=>{const r=await run(recipe,{output:out,chromium:blocked});assert.equal(r.status,'environment-blocked');assert.equal(JSON.parse(await readFile(path.join(out,'report.json'))).status,r.status)}));
 test('classifies only known restrictions as blocked',()=>{assert.equal(classifyError('setup',Error('spawn chromium EPERM')),'environment-blocked');assert.equal(classifyError('journey',Error('net::ERR_NETWORK_ACCESS_DENIED'),'goto'),'environment-blocked');assert.equal(classifyError('setup',Error('bug')),'failed');assert.equal(classifyError('evidence',Error('spawn chromium EPERM')),'failed');assert.equal(classifyError('journey',Error('net::ERR_NETWORK_ACCESS_DENIED'),'screenshot'),'failed');assert.equal(classifyError('journey',Error('assertion timed out'),'expectText'),'failed')});
+test('missing Chromium blocks launch but not unrelated failures', () => workspace(async (root, out) => {
+  const error = Error("browserType.launchPersistentContext: Executable doesn't exist at /fixture/chromium");
+  const chromium = {async launchPersistentContext() { throw error; }};
+  const report = await run(recipe, {output:out, chromium});
+  assert.equal(report.status, 'environment-blocked');
+  assert.equal(report.steps[0].status, report.status);
+  assert.match(await readFile(path.join(out,'report.html'),'utf8'), /environment-blocked/);
+  for (const action of ['restart','import']) assert.equal(classifyError('journey',error,action), report.status);
+  assert.equal(classifyError('journey',error,'expectText'), 'failed');
+  assert.equal(classifyError('setup',Error('ENOENT: missing fixture')), 'failed');
+}));
 test('unexpected setup error fails',()=>workspace(async(root,out)=>{const chromium={launchPersistentContext:async()=>{throw Error('unexpected launch bug')}};const r=await run(recipe,{output:out,chromium});assert.equal(r.status,'failed');assert.match(r.steps.at(-1).detail,/unexpected launch bug/)}));
 test('browser log write error fails',()=>workspace(async(root,out)=>{const chromium={launchPersistentContext:async()=>{await mkdir(path.join(out,'browser.log'));throw Error('launch bug')}};const r=await run(recipe,{output:out,chromium});assert.equal(r.status,'failed');assert.ok(r.steps.some(s=>s.action==='evidence'&&s.status==='failed'))}));
 test('report write error rejects',()=>workspace(async(root,out)=>{const chromium={launchPersistentContext:async()=>{await mkdir(path.join(out,'report.json'));throw Error('launch bug')}};await assert.rejects(run(recipe,{output:out,chromium}))}));

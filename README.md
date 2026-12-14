@@ -15,7 +15,7 @@ npm run demo
 
 Open `report.html` inside the newly created `example-evidence-...` directory. The demo starts and closes a loopback server and uses synthetic notes. It checks offline edits, a build switch, and that both a newly exported backup and an older fixture survive a restart after import. Unit tests use mock browser objects for validation and error reporting. The demo runs in Chromium.
 
-Exit 0 means the authored assertions and evidence collection passed. Exit 1 indicates a recorded setup, journey, cleanup or evidence failure. Exit 2 covers invalid input, recognized environment restrictions, or an error that prevents writing the report.
+Exit 0 means the authored assertions and evidence collection passed. Exit 1 indicates a recorded setup, journey, cleanup or evidence failure. If Playwright cannot find its Chromium executable, the report shows `environment-blocked`. Run `npx playwright install chromium` from the checkout and retry. Exit 2 covers invalid input, recognized environment restrictions, or an error that prevents writing the report.
 
 On Windows, if the local demo loads but `serviceWorkerReady` times out with a deeply nested temporary directory, try a shorter writable location for `TEMP` and `TMP` in the current shell. Chromium stores service-worker state under the temporary test profile.
 

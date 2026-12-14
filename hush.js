@@ -22,6 +22,8 @@ export function html(report) {
 }
 export function classifyError(stage, error, action) {
   const message = String(error?.message ?? error);
+  const launching = stage === 'setup' || (stage === 'journey' && ['restart','import'].includes(action));
+  if (launching && /^(?:browserType\.launchPersistentContext: )?Executable doesn't exist at .+/.test(message)) return 'environment-blocked';
   if (stage === 'setup' && /\bspawn\b[^\n]*\bEPERM\b/.test(message)) return 'environment-blocked';
   if (stage === 'journey' && ['goto','reload','restart','import'].includes(action) && /\bnet::ERR_NETWORK_ACCESS_DENIED\b/.test(message)) return 'environment-blocked';
   return 'failed';
