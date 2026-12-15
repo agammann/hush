@@ -4,6 +4,8 @@ Hush runs maintainer-authored Chromium journeys to check whether specific app co
 
 ## Try the synthetic example
 
+[Read a sample report](examples/sample-report.md) without installing Chromium.
+
 Requires Node 20+, npm and a Playwright-compatible Chromium. From a fresh checkout (the committed lockfile pins the package resolution):
 
 ```sh
