@@ -1,5 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {validate,html,run,classifyError} from '../hush.js';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {validate,html,run,classifyError,reportSummary} from '../hush.js';
 import {mkdtemp,readFile,rm,mkdir,writeFile} from 'node:fs/promises'; import os from 'node:os'; import path from 'node:path';
 const recipe={name:'x',steps:[{action:'screenshot'}]};
 const blocked={launchPersistentContext:async()=>{throw Error('spawn chromium EPERM')}};
@@ -22,6 +24,37 @@ test('missing Chromium blocks launch but not unrelated failures', () => workspac
   assert.equal(classifyError('journey',error,'expectText'), 'failed');
   assert.equal(classifyError('setup',Error('ENOENT: missing fixture')), 'failed');
 }));
+test('CLI prints a relative report path only after writing evidence', () => workspace(async root => {
+  const cli = fileURLToPath(new URL('../cli.js', import.meta.url));
+  await writeFile(path.join(root, 'recipe.json'), JSON.stringify(recipe));
+  const invoke = () => spawnSync(process.execPath, [cli, 'recipe.json', 'my run'], {
+    cwd:root, encoding:'utf8', timeout:10000,
+    env:{...process.env, PLAYWRIGHT_BROWSERS_PATH:path.join(root, 'empty-browsers')},
+  });
+  const blockedRun = invoke();
+  assert.equal(blockedRun.status, 2);
+  assert.equal(blockedRun.stdout, 'environment-blocked: x\n');
+  const file = path.join('my run', 'report.html');
+  assert.equal(blockedRun.stderr, 'Environment blocked at setup\nReport: ' + file + '\n');
+  assert.match(await readFile(path.join(root, file), 'utf8'), /data-status="environment-blocked"/);
+  const refused = invoke();
+  assert.equal(refused.status, 2);
+  assert.doesNotMatch(refused.stderr, /Report:/);
+}));
+
+test('summary distinguishes a blocked step from a cleanup failure without disclosing details', () => {
+  const report = {status:'failed', steps:[
+    {index:2, action:'restart', status:'environment-blocked', detail:'private'},
+    {action:'cleanup', status:'failed', detail:'private'},
+  ]};
+  assert.equal(reportSummary(report), [
+    'Environment blocked at step 2 (restart)', 'Failure during cleanup',
+    'Report: ' + path.join('hush-evidence', 'report.html'),
+  ].join('\n'));
+  assert.match(html(report), /data-status="failed"/);
+  assert.match(reportSummary(report, 'run\nname'), /run\\u000aname/);
+});
+
 test('unexpected setup error fails',()=>workspace(async(root,out)=>{const chromium={launchPersistentContext:async()=>{throw Error('unexpected launch bug')}};const r=await run(recipe,{output:out,chromium});assert.equal(r.status,'failed');assert.match(r.steps.at(-1).detail,/unexpected launch bug/)}));
 test('browser log write error fails',()=>workspace(async(root,out)=>{const chromium={launchPersistentContext:async()=>{await mkdir(path.join(out,'browser.log'));throw Error('launch bug')}};const r=await run(recipe,{output:out,chromium});assert.equal(r.status,'failed');assert.ok(r.steps.some(s=>s.action==='evidence'&&s.status==='failed'))}));
 test('report write error rejects',()=>workspace(async(root,out)=>{const chromium={launchPersistentContext:async()=>{await mkdir(path.join(out,'report.json'));throw Error('launch bug')}};await assert.rejects(run(recipe,{output:out,chromium}))}));

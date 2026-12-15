@@ -1,8 +1,9 @@
-import {randomUUID} from 'node:crypto'; import http from 'node:http'; import {readFile} from 'node:fs/promises'; import {run} from '../hush.js';
+import {randomUUID} from 'node:crypto'; import http from 'node:http'; import {readFile} from 'node:fs/promises'; import {reportSummary, run} from '../hush.js';
 let build=1;
 const server=http.createServer(async(req,res)=>{try{if(req.url==='/switch' && req.method==='POST'){build=2;res.end('switched');return} const file=req.url==='/sw.js'?'sw.js':'index.html';res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':'text/html'); let text=await readFile(new URL(file,import.meta.url),'utf8'); if(file==='index.html') { text=text.replace('Synthetic notes',`Synthetic notes build ${build}`); if (build===2 && process.env.HUSH_INJECT_LOSS) text=text.replace('<script>', '<script>localStorage.removeItem("note");'); } res.end(text);}catch{res.writeHead(500).end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r)); const url=`http://127.0.0.1:${server.address().port}/`;
 try {
+  const output = `example-evidence-${randomUUID()}`;
   const report = await run({name:'Synthetic note survival and upgrade',steps:[
     {action:'goto',url},
     {action:'serviceWorkerReady'},
@@ -31,8 +32,9 @@ try {
     {action:'restart'},
     {action:'expectText',selector:'#value',value:'old backup fixture'},
     {action:'screenshot'},
-  ]}, {output:`example-evidence-${randomUUID()}`});
+  ]}, {output});
   console.log(report.status);
+  console.error(reportSummary(report, output));
   process.exitCode = report.status === 'passed' ? 0 : report.status === 'failed' ? 1 : 2;
 } finally {
   server.closeAllConnections();

@@ -16,9 +16,25 @@ export function validate(recipe) {
     if (s.action === 'offline' && typeof s.value !== 'boolean') throw Error(`Step ${i+1}: boolean value required`);
   }
 }
+const defaultOutput = 'hush-evidence';
+
+export function reportSummary(report, output) {
+  const lines = [];
+  for (const step of report.steps) {
+    const where = step.index ? `step ${step.index} (${step.action})` : step.action;
+    if (step.status === 'environment-blocked') lines.push('Environment blocked at ' + where);
+    if (step.status === 'failed') lines.push((step.index ? 'Journey failed at ' : 'Failure during ') + where);
+  }
+  // Keep local parent paths and raw browser diagnostics out of the console.
+  const file = path.relative(process.cwd(), path.resolve(output || defaultOutput, 'report.html'));
+  const display = file.replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu,
+    char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+  return [...lines, 'Report: ' + display].join('\n');
+}
+
 export function html(report) {
   const esc = x => String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  return `<!doctype html><meta charset="utf-8"><title>Hush evidence</title><style>body{font:16px system-ui;max-width:850px;margin:3rem auto;padding:0 1rem;color:#17223b}li{padding:.65rem;border-bottom:1px solid #ddd}code{white-space:pre-wrap}</style><h1>${esc(report.name)}</h1><p>Chromium · ${esc(report.status)} · ${esc(report.started)}</p><ol>${report.steps.map(s=>`<li><b>${esc(s.status)}</b> ${esc(s.action)} <code>${esc(s.detail || '')}</code></li>`).join('')}</ol><p>Evidence may contain application data. Review before sharing.</p>`;
+  return `<!doctype html><meta charset="utf-8"><title>Hush evidence</title><style>body{font:16px system-ui;max-width:850px;margin:3rem auto;padding:0 1rem;color:#17223b}li{padding:.65rem;border-bottom:1px solid #ddd}li[data-status="environment-blocked"]{border-left:4px solid #976300;background:#fff5d7}li[data-status="failed"]{border-left:4px solid #b52837;background:#ffecef}code{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>${esc(report.name)}</h1><p>Chromium · ${esc(report.status)} · ${esc(report.started)}</p><ol>${report.steps.map(s=>`<li data-status="${esc(s.status)}"><b>${esc(s.status)}</b> ${esc(s.action)} <code>${esc(s.detail || '')}</code></li>`).join('')}</ol><p>Evidence may contain application data. Review before sharing.</p>`;
 }
 export function classifyError(stage, error, action) {
   const message = String(error?.message ?? error);
@@ -30,7 +46,7 @@ export function classifyError(stage, error, action) {
 }
 export async function run(recipe, options = {}) {
   validate(recipe);
-  const out = path.resolve(options.output || 'hush-evidence');
+  const out = path.resolve(options.output || defaultOutput);
   // Reserve the entire evidence namespace before creating any evidence.
   // mkdir without recursive is atomic and fails if any file or directory exists.
   await mkdir(out);
