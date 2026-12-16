@@ -12,3 +12,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run demo
+      - name: Run the README restart recipe
+        shell: bash
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory examples &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --silent --fail --max-time 5 --retry 5 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:4173/ --output /dev/null
+          node cli.js examples/restart.json
+          node -e "const r = require('./hush-evidence/report.json'); require('node:assert/strict').equal(r.steps.length, 6)"

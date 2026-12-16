@@ -1,48 +1,109 @@
 # Hush
 
-Hush runs maintainer-authored Chromium journeys to check whether specific app content survives offline edits, reload, browser restart, an upgrade and backup restore. It writes local JSON and HTML reports, a browser log, and any screenshots and backups requested by the recipe. Results cover the content and conditions asserted by that recipe.
+[![Browser tests](https://github.com/agammann/hush/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/agammann/hush/actions/workflows/test.yml) [![PowerShell recovery drill](https://github.com/agammann/hush/actions/workflows/recovery.yml/badge.svg?branch=main)](https://github.com/agammann/hush/actions/workflows/recovery.yml)
 
-## Try the synthetic example
+Hush checks whether browser data survives an offline edit, a restart, an app upgrade and a backup restore. A Playwright recipe drives Chromium and records the first failing step in an HTML report and a JSON file.
 
-[Read a sample report](examples/sample-report.md) without installing Chromium.
+[See a 27-step report](examples/sample-report.md) · [Run the PowerShell recovery drill](ops/README.md) · [Try a six-step recipe](#try-a-six-step-recipe)
 
-Requires Node 20+, npm and a Playwright-compatible Chromium. From a fresh checkout (the committed lockfile pins the package resolution):
+## Run the demo
+
+Use **Node.js 20+** and npm. CI uses Node.js 22. The initial install needs network access to download the locked dependencies and Chromium.
 
 ```sh
+git clone https://github.com/agammann/hush.git
+cd hush
 npm ci
 npx playwright install chromium
-npm test
 npm run demo
 ```
 
-Open the `report.html` path printed at the end of the run. Both the demo and CLI print it to stderr relative to the working directory when possible, including for failed and environment-blocked runs that wrote a report. The status line stays on stdout. Check directory names for sensitive information before sharing terminal output.
+If you [download the ZIP](https://github.com/agammann/hush/archive/refs/heads/main.zip), extract it, open the folder containing `package.json` and start at `npm ci`. On Linux hosts missing browser libraries, use `npx playwright install --with-deps chromium` in an environment where you can install system packages.
 
-The demo uses synthetic notes, starts and closes a loopback server, and writes to a fresh `example-evidence-...` directory. It checks offline edits, a build switch, and that both a newly exported backup and an older fixture survive a restart after import. Tests use mock browser objects and an isolated missing-browser check. The demo runs in Chromium.
+The demo starts a local server on a temporary port, uses a fictional note and shuts the server down when it finishes. Expect `passed` and a path like `example-evidence-<id>/report.html`. Open **the path printed by your run** to review the steps.
 
-Exit 0 means the authored assertions and evidence collection passed. Exit 1 indicates a recorded setup, journey, cleanup or evidence failure. If Playwright cannot find its Chromium executable, the report shows `environment-blocked`. Run `npx playwright install chromium` from the checkout and retry. Exit 2 covers invalid input, recognized environment restrictions, or an error that prevents writing the report.
+| Demo steps | What to look for |
+| --- | --- |
+| 1–12 | Save a note, edit it offline and find the edit after a reload and browser restart. |
+| 13–17 | Reconnect, switch to build 2 and check that the edit survives the upgrade. |
+| 18–22 | Export the note, import it into a fresh browser profile and check it again after restart. |
+| 23–27 | Load the [older backup](examples/fixtures/note-v1.json) in another fresh profile, restart and capture the final page. |
 
-On Windows, if the local demo loads but `serviceWorkerReady` times out with a deeply nested temporary directory, try a shorter writable location for `TEMP` and `TMP` in the current shell. Chromium stores service-worker state under the temporary test profile.
+Run `npm test` for the Node tests, which use mock browsers and a missing-browser check. The [demo](examples/demo.js) and the [restart recipe](examples/restart.json) run in real Chromium during [CI](.github/workflows/test.yml). To check that an intentionally broken upgrade is detected, run the [PowerShell drill](ops/README.md).
 
-## Automate a recovery drill
+## Find the evidence
 
-The [PowerShell recovery drill](ops/) runs this example three times. It checks a clean baseline, expects a specific failure when the upgrade drops a note, then checks both backup imports in a fresh run. Run `pwsh -NoProfile -File ./ops/Invoke-HushCheck.ps1 -Drill` after the setup above.
+| File in the run directory | Use |
+| --- | --- |
+| `report.html` | Review the journey and the first failing action. |
+| `report.json` | Inspect each step’s index, action, status and any failure details. |
+| `browser.log` | Check browser console output and page errors. |
+| `backup.bin`, `step-27.png` | Inspect the exported backup and final screenshot from a successful demo. |
 
-## Author a journey
+A failed step stops the journey. Hush attempts to save a failure screenshot. Review reports, logs, screenshots and downloads before sharing them. They can contain application data.
 
-Run `node cli.js recipe.json output-directory`. If you omit the output directory, Hush uses `hush-evidence` in the current directory. Hush reserves the directory exclusively. Use a new name under an existing parent for every run.
+## Try a six-step recipe
 
-A recipe has a `name` and ordered `steps`. Supported actions include `goto` (`url`), `fill` (`selector`, `value`), `click` (`selector`), `expectText` (`selector`, `value`, substring match), `offline` (boolean `value`), `reload`, `restart`, `serviceWorkerReady`, `export` (`selector`, triggers a download), `import` (`selector`, file input in a fresh context), and `screenshot`. `switchBuild` sends a POST to a same-origin endpoint on the maintainer’s test server. The endpoint must atomically make the next build available. Use the same origin for both builds.
+The [restart recipe](examples/restart.json) saves a rehearsal note, closes Chromium, reopens the same profile and checks the note again. It uses the sample app on a fixed port. The demo above closes its own server, so this example needs a separate one.
 
-`restart` closes Chromium and reopens its current profile. `import` starts a new profile, loads the backup and keeps that profile for later restarts. It can read an optional `fixture` path relative to the working directory. See `examples/demo.js` for a complete recipe with assertions after each restore.
+**Terminal 1** — From the repository root, serve the sample on loopback with Python 3. Leave this command running.
 
-A failed journey step stops execution and attempts a screenshot. The report records recognized browser launch or navigation restrictions as `environment-blocked`. Failed cleanup appears in the report as a failure. Unsupported actions are rejected before a report is created. Browser actions execute against the supplied app, so use trusted recipes on controlled test targets. Reports, downloads, screenshots, logs and temporary profiles may contain app data. Use synthetic data and review evidence before sharing.
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1 --directory examples
+```
 
-## Scope and limitations
+On Windows, use `py -3` in place of `python3` if you use the Python launcher.
 
-Hush supports Chromium and recipe-authored checks. Its offline mode uses browser emulation, and its restart is a graceful browser close and open. Forced crashes, real devices, storage eviction or pressure, additional network paths, OS upgrades, and installability are outside this workflow. The maintainer provides migration fixtures and a build switch endpoint. Export assumes a browser download and import assumes a file input. The sample service worker is for the synthetic test app. Verify that your assertions cover the data you intend to check.
+**Terminal 2** — In the same folder, run the recipe with Node.
+
+```sh
+node cli.js examples/restart.json
+```
+
+A successful run prints the following lines.
+
+```text
+passed: Keep a rehearsal note across a browser restart
+Report: hush-evidence/report.html
+```
+
+Open `hush-evidence/report.html` and confirm all six steps passed. Stop the server with Ctrl+C when finished. Each run reserves a new output directory. If `hush-evidence` already exists, supply a new name such as `node cli.js examples/restart.json hush-evidence-retry`. The parent folder must exist.
+
+## Write a recipe
+
+Run `node cli.js recipe.json output-directory` with a JSON object containing a `name` and an ordered `steps` array. Use trusted recipes with synthetic data on an application you control. Start from [restart.json](examples/restart.json) and change the URL, selectors and expected values.
+
+| Action | Fields and behavior |
+| --- | --- |
+| `goto` | `url` opens an HTTP or HTTPS page. |
+| `fill` / `click` | Both take a `selector`. Supply a string `value` for `fill`. |
+| `expectText` | Wait for the selected element’s visible text to contain `value`. |
+| `serviceWorkerReady` | Wait for the service worker to control the page. |
+| `offline` | Set `value` to `true` or `false` to toggle browser network emulation. |
+| `reload` / `restart` | Refresh the page or close and reopen Chromium with the same profile. |
+| `switchBuild` | POST to a same-origin `url` that makes the next build available. The static Python server cannot switch builds. |
+| `export` | Click a `selector` that triggers a browser download. |
+| `import` | Open a fresh profile, then load the export through a file input `selector`. An optional `fixture` path is relative to the working directory. Later restarts keep this new profile. |
+| `screenshot` | Save a PNG for the current step. |
+
+## Interpret a CLI run
+
+The [CLI](cli.js) prints the status to stdout and the report path to stderr when it writes a report. The PowerShell wrapper has its [own exit codes](ops/README.md#interpret-the-exit-code).
+
+| CLI exit | Next step |
+| ---: | --- |
+| 0 | Check the assertions cover the content you care about. |
+| 1 | Inspect the failed setup, journey, evidence or cleanup entry in the report. |
+| 2 | Check the recipe, output directory and browser environment. A report may be unavailable. |
+
+If Chromium is missing, run `npx playwright install chromium` from this checkout. For a Windows `serviceWorkerReady` timeout with a deeply nested profile path, try a shorter writable `TEMP` and `TMP` in the current shell.
+
+## Scope
+
+Hush tests Chromium with graceful restarts and substring assertions. It cannot establish byte-for-byte integrity, crash recovery, storage eviction behavior, real-device connectivity or OS upgrade behavior. The two sample backups use the same format version.
 
 ## Related work
 
-Related tools include [pwa-check](https://github.com/pwa-today/pwa-check), [pwa-offline-check](https://github.com/INNERLUXES/pwa-offline-check) and [PWA Today](https://pwa.today/).
+[pwa-check](https://github.com/pwa-today/pwa-check) · [pwa-offline-check](https://github.com/INNERLUXES/pwa-offline-check) · [PWA Today](https://pwa.today/)
 
-MIT licensed; Playwright is a separate dependency with its own license.
+Hush uses the [MIT license](LICENSE). Playwright has its own license.

@@ -1,0 +1,31 @@
+{
+  "name": "Keep a rehearsal note across a browser restart",
+  "steps": [
+    {
+      "action": "goto",
+      "url": "http://127.0.0.1:4173/"
+    },
+    {
+      "action": "fill",
+      "selector": "#note",
+      "value": "Rehearsal at 18:00"
+    },
+    {
+      "action": "click",
+      "selector": "#save"
+    },
+    {
+      "action": "expectText",
+      "selector": "#value",
+      "value": "Rehearsal at 18:00"
+    },
+    {
+      "action": "restart"
+    },
+    {
+      "action": "expectText",
+      "selector": "#value",
+      "value": "Rehearsal at 18:00"
+    }
+  ]
+}
