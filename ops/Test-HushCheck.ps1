@@ -21,6 +21,7 @@ function New-Report([switch]$Loss) {
     if ($Loss) {
         $steps[16].status = 'failed'
         $steps[16].detail = 'page.waitForFunction: Timeout 5000ms exceeded.'
+        $steps[16].timeoutEvidence = @{ noteAbsent = $true; displayEmpty = $true }
         return @{ status = 'failed'; steps = $steps[0..16] }
     }
     return @{ status = 'passed'; steps = $steps }
@@ -56,6 +57,22 @@ $bad.steps = $bad.steps[0..21]
 Assert-Equal (Get-HushOutcome $bad 0 'passed' $false) 'unexpected-steps' 'truncated pass'
 $normal.steps[16].index = '17'
 Assert-Equal (Get-HushOutcome $normal 0 'passed' $false) 'unexpected-steps' 'non-integer index'
+# All of these produce the same step-17 timeout as genuine loss.
+foreach ($evidence in @(
+    @{ noteAbsent = $false; displayEmpty = $false } # Different note
+    @{ noteAbsent = $false; displayEmpty = $true }  # Stored empty string
+    @{ noteAbsent = $true; displayEmpty = $false }  # Missing display
+    @{ noteAbsent = 'true'; displayEmpty = $true }
+    @{ noteAbsent = $true }
+    $null
+)) {
+    $bad = New-Report -Loss
+    $bad.steps[16].timeoutEvidence = $evidence
+    Assert-Equal (Get-HushOutcome $bad 1 'failed' $true) 'unexpected-failure' 'unconfirmed loss'
+}
+$loss.steps[16].detail = 'Timeout with different wording'
+Assert-Equal (Get-HushOutcome $loss 1 'failed' $true) 'expected-loss' 'diagnostic wording'
+$loss.steps[16].Remove('timeoutEvidence')
 $loss.steps[16].detail = 'Browser closed'
 Assert-Equal (Get-HushOutcome $loss 1 'failed' $true) 'unexpected-failure' 'unrelated error'
 foreach ($change in @(

@@ -74,7 +74,18 @@ export async function run(recipe, options = {}) {
             case 'goto': await page.goto(step.url,{waitUntil:'load',timeout:10000}); break;
             case 'fill': await page.locator(step.selector).fill(step.value,{timeout:5000}); break;
             case 'click': await page.locator(step.selector).click({timeout:5000}); break;
-            case 'expectText': { await page.waitForFunction(({selector,value}) => document.querySelector(selector)?.innerText.includes(value), {selector:step.selector,value:step.value}, {timeout:5000}); break; }
+            case 'expectText': {
+              try {
+                await page.waitForFunction(({selector,value}) => document.querySelector(selector)?.innerText.includes(value), {selector:step.selector,value:step.value}, {timeout:5000});
+              } catch (error) {
+                // Only in-process recipes can opt in. Preserve the assertion if readback fails.
+                if (typeof step.readTimeoutEvidence === 'function' && error instanceof require('playwright').errors.TimeoutError) {
+                  try { entry.timeoutEvidence = await step.readTimeoutEvidence(page, step); } catch {}
+                }
+                throw error;
+              }
+              break;
+            }
             case 'switchBuild': { const current=new URL(page.url()); const target=new URL(step.url); if (current.origin !== target.origin) throw Error('Build switch endpoint must have the current origin'); const response=await context.request.post(step.url); if (!response.ok()) throw Error(`Build switch returned HTTP ${response.status()}`); break; }
             case 'offline': offline=step.value; await context.setOffline(offline); break;
             case 'serviceWorkerReady': await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, {timeout:10000}); break;

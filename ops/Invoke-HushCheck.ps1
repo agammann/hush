@@ -46,8 +46,10 @@ function Get-HushOutcome($Report, $NodeExit, $Stdout, [bool]$Inject) {
             !$expected.Equals($step.status)) { return 'unexpected-steps' }
     }
     if (!$Inject) { return 'passed' }
-    # A browser crash at the right step is not evidence of the missing note.
-    if ('page.waitForFunction: Timeout 5000ms exceeded.'.Equals($step.detail)) {
+    # Only the injected note assertion records these observations on a Playwright timeout.
+    $evidence = $step.timeoutEvidence
+    if ($evidence -is [Collections.IDictionary] -and
+        $true.Equals($evidence.noteAbsent) -and $true.Equals($evidence.displayEmpty)) {
         return 'expected-loss'
     }
     return 'unexpected-failure'

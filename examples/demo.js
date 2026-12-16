@@ -1,4 +1,12 @@
 import {randomUUID} from 'node:crypto'; import http from 'node:http'; import {readFile} from 'node:fs/promises'; import {reportSummary, run} from '../hush.js';
+async function readNoteState(page, {selector, value}) {
+  if (selector !== '#value' || value !== 'edited offline') return;
+  return page.evaluate(() => ({
+    noteAbsent: localStorage.getItem('note') === null,
+    displayEmpty: document.querySelector('#value')?.textContent === '',
+  }));
+}
+
 let build=1;
 const server=http.createServer(async(req,res)=>{try{if(req.url==='/switch' && req.method==='POST'){build=2;res.end('switched');return} const file=req.url==='/sw.js'?'sw.js':'index.html';res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':'text/html'); let text=await readFile(new URL(file,import.meta.url),'utf8'); if(file==='index.html') { text=text.replace('Synthetic notes',`Synthetic notes build ${build}`); if (build===2 && process.env.HUSH_INJECT_LOSS) text=text.replace('<script>', '<script>localStorage.removeItem("note");'); } res.end(text);}catch{res.writeHead(500).end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r)); const url=`http://127.0.0.1:${server.address().port}/`;
@@ -21,7 +29,7 @@ try {
     {action:'switchBuild',url:url+'switch'},
     {action:'reload'},
     {action:'expectText',selector:'h1',value:'build 2'},
-    {action:'expectText',selector:'#value',value:'edited offline'},
+    {action:'expectText',selector:'#value',value:'edited offline',readTimeoutEvidence:process.env.HUSH_INJECT_LOSS ? readNoteState : undefined},
     {action:'export',selector:'#export'},
     {action:'import',selector:'#import'},
     {action:'expectText',selector:'#value',value:'edited offline'},
