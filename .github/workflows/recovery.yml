@@ -1,0 +1,33 @@
+name: PowerShell recovery drill
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test report classification and evidence selection
+        run: pwsh -NoProfile -File ./ops/Test-HushCheck.ps1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Run baseline, simulated loss and clean recovery check in Chromium
+        run: pwsh -NoProfile -File ./ops/Invoke-HushCheck.ps1 -Drill
+      - name: Show per-phase evidence
+        if: always()
+        run: Get-ChildItem -Filter 'hush-check-*.json' | Get-Content -Raw

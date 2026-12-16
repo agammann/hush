@@ -1,0 +1,26 @@
+{
+  "exitCode": 0,
+  "phases": [
+    {
+      "phase": "baseline",
+      "outcome": "passed",
+      "nodeExit": 0,
+      "evidence": "example-evidence-5fb3a86c-81be-4949-8b46-50800ec32f5a",
+      "steps": 27
+    },
+    {
+      "phase": "loss",
+      "outcome": "expected-loss",
+      "nodeExit": 1,
+      "evidence": "example-evidence-f6d3b545-7e50-4785-a961-40e928d79ea8",
+      "steps": 17
+    },
+    {
+      "phase": "recovery",
+      "outcome": "passed",
+      "nodeExit": 0,
+      "evidence": "example-evidence-470a781c-f7aa-41ff-b255-aa541e6439de",
+      "steps": 27
+    }
+  ]
+}

@@ -23,6 +23,10 @@ Exit 0 means the authored assertions and evidence collection passed. Exit 1 indi
 
 On Windows, if the local demo loads but `serviceWorkerReady` times out with a deeply nested temporary directory, try a shorter writable location for `TEMP` and `TMP` in the current shell. Chromium stores service-worker state under the temporary test profile.
 
+## Automate a recovery drill
+
+The [PowerShell recovery drill](ops/) runs this example three times. It checks a clean baseline, expects a specific failure when the upgrade drops a note, then checks both backup imports in a fresh run. Run `pwsh -NoProfile -File ./ops/Invoke-HushCheck.ps1 -Drill` after the setup above.
+
 ## Author a journey
 
 Run `node cli.js recipe.json output-directory`. If you omit the output directory, Hush uses `hush-evidence` in the current directory. Hush reserves the directory exclusively. Use a new name under an existing parent for every run.
