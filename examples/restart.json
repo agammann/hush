@@ -16,6 +16,7 @@
     },
     {
       "action": "expectText",
+      "description": "The saved note appears on the page",
       "selector": "#value",
       "value": "Rehearsal at 18:00"
     },
@@ -24,6 +25,7 @@
     },
     {
       "action": "expectText",
+      "description": "The saved note survives a browser restart",
       "selector": "#value",
       "value": "Rehearsal at 18:00"
     }

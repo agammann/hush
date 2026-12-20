@@ -11,6 +11,7 @@ export function validate(recipe) {
     if (!supported.includes(s.action)) throw Error(`Step ${i+1}: unsupported action ${s.action}`);
     if (['fill','click','expectText','export','import'].includes(s.action) && typeof s.selector !== 'string') throw Error(`Step ${i+1}: selector required`);
     if (['fill','expectText'].includes(s.action) && typeof s.value !== 'string') throw Error(`Step ${i+1}: value required`);
+    if (s.action === 'expectText' && s.description !== undefined && typeof s.description !== 'string') throw Error(`Step ${i+1}: description must be a string`);
     if (s.action === 'switchBuild' && !/^https?:\/\//.test(s.url ?? '')) throw Error(`Step ${i+1}: switchBuild http(s) URL required`);
     if (s.action === 'goto' && !/^https?:\/\//.test(s.url ?? '')) throw Error(`Step ${i+1}: http(s) URL required`);
     if (s.action === 'offline' && typeof s.value !== 'boolean') throw Error(`Step ${i+1}: boolean value required`);
@@ -34,7 +35,7 @@ export function reportSummary(report, output) {
 
 export function html(report) {
   const esc = x => String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  return `<!doctype html><meta charset="utf-8"><title>Hush evidence</title><style>body{font:16px system-ui;max-width:850px;margin:3rem auto;padding:0 1rem;color:#17223b}li{padding:.65rem;border-bottom:1px solid #ddd}li[data-status="environment-blocked"]{border-left:4px solid #976300;background:#fff5d7}li[data-status="failed"]{border-left:4px solid #b52837;background:#ffecef}code{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>${esc(report.name)}</h1><p>Chromium · ${esc(report.status)} · ${esc(report.started)}</p><ol>${report.steps.map(s=>`<li data-status="${esc(s.status)}"><b>${esc(s.status)}</b> ${esc(s.action)} <code>${esc(s.detail || '')}</code></li>`).join('')}</ol><p>Evidence may contain application data. Review before sharing.</p>`;
+  return `<!doctype html><meta charset="utf-8"><title>Hush evidence</title><style>body{font:16px system-ui;max-width:850px;margin:3rem auto;padding:0 1rem;color:#17223b}li{padding:.65rem;border-bottom:1px solid #ddd}li[data-status="environment-blocked"]{border-left:4px solid #976300;background:#fff5d7}li[data-status="failed"]{border-left:4px solid #b52837;background:#ffecef}code{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>${esc(report.name)}</h1><p>Chromium · ${esc(report.status)} · ${esc(report.started)}</p><ol>${report.steps.map(s=>`<li data-status="${esc(s.status)}"><b>${esc(s.status)}</b> ${esc(s.action)}${s.description ? ' — ' + esc(s.description) : ''} <code>${esc(s.detail || '')}</code></li>`).join('')}</ol><p>Evidence may contain application data. Review before sharing.</p>`;
 }
 export function classifyError(stage, error, action) {
   const message = String(error?.message ?? error);
@@ -75,14 +76,17 @@ export async function run(recipe, options = {}) {
             case 'fill': await page.locator(step.selector).fill(step.value,{timeout:5000}); break;
             case 'click': await page.locator(step.selector).click({timeout:5000}); break;
             case 'expectText': {
+              entry.description = step.description?.trim() || 'Check that the expected text is visible';
               try {
                 await page.waitForFunction(({selector,value}) => document.querySelector(selector)?.innerText.includes(value), {selector:step.selector,value:step.value}, {timeout:5000});
               } catch (error) {
                 // Only in-process recipes can opt in. Preserve the assertion if readback fails.
-                if (typeof step.readTimeoutEvidence === 'function' && error instanceof require('playwright').errors.TimeoutError) {
+                const timedOut = error instanceof require('playwright').errors.TimeoutError;
+                if (typeof step.readTimeoutEvidence === 'function' && timedOut) {
                   try { entry.timeoutEvidence = await step.readTimeoutEvidence(page, step); } catch {}
                 }
-                throw error;
+                // Browser errors can repeat a selector or page content.
+                throw Error(timedOut ? 'Timed out waiting for the expected text.' : 'Could not check the expected text.');
               }
               break;
             }

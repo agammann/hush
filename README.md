@@ -77,7 +77,7 @@ Run `node cli.js recipe.json output-directory` with a JSON object containing a `
 | --- | --- |
 | `goto` | `url` opens an HTTP or HTTPS page. |
 | `fill` / `click` | Both take a `selector`. Supply a string `value` for `fill`. |
-| `expectText` | Wait for the selected element’s visible text to contain `value`. |
+| `expectText` | Wait for the selected element’s visible text to contain `value`. Add an optional `description` such as `The saved note survives a restart`. Both reports show this text, so leave out private data. |
 | `serviceWorkerReady` | Wait for the service worker to control the page. |
 | `offline` | Set `value` to `true` or `false` to toggle browser network emulation. |
 | `reload` / `restart` | Refresh the page or close and reopen Chromium with the same profile. |

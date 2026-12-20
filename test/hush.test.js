@@ -11,6 +11,32 @@ test('rejects unknown action',()=>assert.throws(()=>validate({name:'x',steps:[{a
 test('rejects malformed offline value',()=>assert.throws(()=>validate({name:'x',steps:[{action:'offline',value:'false'}]}),/boolean/));
 test('rejects missing selector',()=>assert.throws(()=>validate({name:'x',steps:[{action:'fill',value:'a'}]}),/selector/));
 test('escapes report content',()=>assert.ok(!html({name:'<script>',status:'passed',started:'now',steps:[]}).includes('<script>')));
+test('text checks describe the assertion without exposing inputs or browser errors', () => workspace(async (root, output) => {
+  const check = {action:'expectText', selector:'#synthetic-selector', value:'synthetic-value'};
+  assert.throws(() => validate({name:'x', steps:[{...check, description:42}]}), /description/);
+  let calls = 0;
+  const page = {
+    on() {}, async screenshot() {},
+    async waitForFunction(_, {selector, value}) {
+      if (++calls === 3) throw Error(`Failed at ${selector} for ${value}`);
+    },
+  };
+  const chromium = {async launchPersistentContext() {
+    return {pages:() => [page], async setOffline() {}, async close() {}};
+  }};
+  const report = await run({name:'checks', steps:[
+    {...check, description:'Saved <note> & title'}, check, {...check, description:'Note after restart'},
+  ]}, {output, chromium});
+  assert.equal(report.status, 'failed');
+  const json = await readFile(path.join(output, 'report.json'), 'utf8');
+  const markup = await readFile(path.join(output, 'report.html'), 'utf8');
+  assert.deepEqual(JSON.parse(json).steps.map(s => s.description), [
+    'Saved <note> & title', 'Check that the expected text is visible', 'Note after restart',
+  ]);
+  assert.match(markup, /passed<\/b> expectText — Saved &lt;note&gt; &amp; title/);
+  assert.match(markup, /failed<\/b> expectText — Note after restart/);
+  assert.doesNotMatch(json + markup + reportSummary(report), /synthetic-selector|synthetic-value/);
+}));
 test('writes blocked setup report',()=>workspace(async(root,out)=>{const r=await run(recipe,{output:out,chromium:blocked});assert.equal(r.status,'environment-blocked');assert.equal(JSON.parse(await readFile(path.join(out,'report.json'))).status,r.status)}));
 test('classifies only known restrictions as blocked',()=>{assert.equal(classifyError('setup',Error('spawn chromium EPERM')),'environment-blocked');assert.equal(classifyError('journey',Error('net::ERR_NETWORK_ACCESS_DENIED'),'goto'),'environment-blocked');assert.equal(classifyError('setup',Error('bug')),'failed');assert.equal(classifyError('evidence',Error('spawn chromium EPERM')),'failed');assert.equal(classifyError('journey',Error('net::ERR_NETWORK_ACCESS_DENIED'),'screenshot'),'failed');assert.equal(classifyError('journey',Error('assertion timed out'),'expectText'),'failed')});
 test('missing Chromium blocks launch but not unrelated failures', () => workspace(async (root, out) => {
