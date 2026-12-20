@@ -38,7 +38,7 @@ try {
     {action:'import',selector:'#import',fixture:process.env.HUSH_FIXTURE || 'examples/fixtures/note-v1.json'},
     {action:'expectText',description:'The older backup loads in a fresh profile',selector:'#value',value:'old backup fixture'},
     {action:'restart'},
-    {action:'expectText',selector:'#value',value:'old backup fixture'},
+    {action:'expectText',description:'The older backup survives a restart',selector:'#value',value:'old backup fixture'},
     {action:'screenshot'},
   ]}, {output});
   console.log(report.status);
