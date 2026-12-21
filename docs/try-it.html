@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hush · Note survival replay</title>
+<style>
+* { box-sizing:border-box }
+:root { --ink:#221f39; --muted:#635f78; --purple:#593cc4; --line:#dedbea }
+body { margin:auto; padding:0 5%; max-width:1190px; color:var(--ink); background:#f6f5fb; font:16px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+header,.row,.brand,nav,.mode,.meta,.scrub,.title { display:flex; align-items:center; gap:14px }
+header,.row,.title { justify-content:space-between }
+header { height:80px; border-bottom:1px solid var(--line) }
+.brand { font-size:26px; font-weight:760; letter-spacing:-1px; gap:9px }
+nav { gap:24px }
+a { color:inherit; text-underline-offset:4px }
+nav a { font-weight:600; text-decoration:none }
+a:hover { color:var(--purple); text-decoration:underline }
+.title { margin:34px 0 22px }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(29px,4vw,44px); letter-spacing:-.05em; line-height:1.15 }
+p,small,.meta,footer,nav { color:var(--muted) }
+small,.tag,nav,.meta,code,.num { font-size:14px }
+.title p { margin-top:7px }
+button,input,summary { cursor:pointer }
+button { font:inherit; font-weight:600; color:inherit; border:1px solid var(--line); border-radius:10px; padding:9px 16px; background:white }
+button:hover:enabled { background:#ebe7ff; color:#4028a2 }
+:focus-visible { outline:3px solid #296dd8; outline-offset:3px }
+button:disabled { cursor:default; color:#8a859b; background:transparent }
+.mode { gap:4px; padding:4px; border:1px solid var(--line); background:#eeecf6; border-radius:13px }
+.mode button { flex:1; border:0; background:none; color:var(--muted); white-space:nowrap }
+.mode [aria-pressed=true],.mode [aria-pressed=true]:hover:enabled { color:white; background:var(--purple); box-shadow:0 2px 5px #36237b28 }
+.tag { color:var(--purple); font-weight:700; letter-spacing:.09em; text-transform:uppercase }
+.work { display:grid; grid-template-columns:minmax(245px,30%) 1fr; gap:34px; margin:25px 0 }
+aside { padding-top:9px }
+aside .tag { margin-left:14px }
+#jumps { margin-top:15px; position:relative }
+#jumps:before { content:""; position:absolute; left:32px; top:22px; bottom:22px; border-left:2px solid #d6d1e9; z-index:-1 }
+#jumps button { display:flex; align-items:center; gap:14px; width:100%; padding:9px 13px; margin-bottom:3px; background-color:transparent; border-color:transparent; text-align:left }
+.num { background:#f6f5fb; border:1px solid #ccc7df; color:var(--muted); border-radius:50%; width:36px; line-height:34px; text-align:center; font-family:ui-monospace,monospace }
+#jumps [aria-current],#jumps button:hover:enabled { background:#e8e3fc; color:#442aa6 }
+[aria-current] .num { background:var(--purple); color:white; border-color:transparent }
+article { background:white; border:1px solid var(--line); border-radius:20px; padding:26px 30px; box-shadow:0 10px 28px #3a276609 }
+#status { background:#ddf5eb; color:#186047; font-weight:680; padding:4px 12px; border-radius:30px }
+.loss #status { background:#fee5df; color:#972b21 }
+h2 { margin:9px 0 17px; font-size:26px; line-height:1.2; letter-spacing:-.03em }
+.window { border:1px solid #d7d2ee; background:#f1eeff; border-radius:12px; overflow:hidden }
+.meta { background:#e7e2fa; padding:10px 17px; gap:10px; flex-wrap:wrap; font-weight:560; color:#52467a }
+.meta span:first-child { margin-right:auto }
+.paper { position:relative; margin:20px 9%; padding:13px 22px 19px; background:white; box-shadow:0 3px 5px #38227212; border-radius:4px 0 4px 4px }
+.paper:after { content:""; position:absolute; top:0; right:0; border:12px solid #d3caf9; border-color:#f1eeff #f1eeff #d3caf9 #d3caf9 }
+#note { display:block; font:italic clamp(25px,3vw,34px)/1.45 Georgia,serif; border-bottom:1px solid #ddd8f2; overflow-wrap:anywhere }
+.loss #note { color:#972b21 }
+#proof { margin:17px 0 5px; overflow-wrap:anywhere }
+#action { white-space:pre-wrap; color:var(--purple); overflow-wrap:anywhere }
+.scrub { margin-top:22px; padding-top:18px; border-top:1px solid var(--line) }
+input { flex:1; min-width:36px; height:32px; accent-color:var(--purple); margin:0 }
+details { border-block:1px solid var(--line); padding:14px 0 }
+summary { font-weight:630 }
+pre { font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere }
+footer { margin:18px 0 32px; font-size:14px }
+footer a { display:inline-block; margin-right:14px }
+@media(max-width:780px) {
+  body { padding:0 4% }
+  header { height:60px }
+  nav { gap:15px }
+  .title { margin:20px 0 14px; gap:6px }
+  .work { display:flex; flex-direction:column; gap:12px; margin:14px 0 }
+  .mode button,button { font-size:14px; padding:10px 9px }
+  aside { padding:0 }
+  aside .tag,#jumps:before { display:none }
+  #jumps { margin:0; display:grid; grid-template-columns:repeat(4,1fr); gap:4px }
+  #jumps button { justify-content:center; margin:0; padding:8px 1px; background:white; border-color:var(--line); font-size:14px }
+  .num { display:none }
+  article { padding:16px; border-radius:14px }
+  h2 { font-size:22px; margin:8px 0 12px }
+  .meta { padding:8px 10px; gap:7px }
+  .paper { margin:14px 6%; padding:9px 14px 13px }
+  .scrub { margin-top:14px; gap:8px; padding-top:12px }
+  #proof { margin-top:12px }
+}
+@media(max-width:370px) { #jumps { grid-template-columns:repeat(3,1fr) } .mode button { padding-inline:4px } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true">
+    <rect x="2" y="6" width="24" height="28" rx="5" fill="#b5a7f6"/>
+    <path d="M8 6Q8 1 13 1H24L33 10V25Q33 30 28 30H13Q8 30 8 25Z" fill="#593cc4"/>
+    <path d="M24 1V10H33" fill="#dcd3ff"/><path d="M14 15H27M14 21H23" stroke="white" stroke-width="2.4" stroke-linecap="round"/>
+  </svg>Hush</div>
+  <nav><a href="https://github.com/agammann/hush/blob/39dc523bfa3fe6383a68906597deb2aacef914d9/examples/sample-report.md">Saved report</a><a href="https://github.com/agammann/hush">GitHub</a></nav>
+</header>
+<main>
+  <div class="title">
+    <div><h1>Note survival replay</h1><p>Fictional note · Nothing saved here</p></div>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="mode" role="group" aria-label="Recorded run">
+    <button>Baseline</button><button>Lost edit</button><button>Recovery</button>
+  </div>
+  <div class="work">
+    <aside aria-label="Jump to checkpoint">
+      <div class="tag">Checkpoints</div>
+      <div id="jumps"></div>
+    </aside>
+    <article>
+      <div aria-live="polite" aria-atomic="true">
+        <div class="row"><span class="tag" id="index"></span><small id="status"></small></div>
+        <h2 id="heading"></h2>
+        <div class="window">
+          <div class="meta"><span id="profile"></span><span id="build"></span>·<span id="network"></span></div>
+          <div class="paper"><small id="label"></small><span id="note"></span></div>
+        </div>
+        <p id="proof"></p>
+        <code id="action"></code>
+      </div>
+      <div class="scrub">
+        <button id="prev">Previous</button>
+        <input type="range" id="step" min="1" max="27" aria-label="Replay step">
+        <button id="next">Next</button>
+      </div>
+    </article>
+  </div>
+  <details>
+    <summary id="summary"></summary>
+    <pre id="record"></pre>
+    <p id="explain"></p>
+  </details>
+</main>
+<footer>
+  Chromium replay reconstructed from the recipe and saved results. The fictional note illustrates the recipe state. Only text checks verify substrings. Recovery uses fresh data. No browser restart or storage operation runs here.
+  <div><a href="https://github.com/agammann/hush/blob/39dc523bfa3fe6383a68906597deb2aacef914d9/examples/demo.js">Recipe</a>
+  <a href="https://github.com/agammann/hush/blob/39dc523bfa3fe6383a68906597deb2aacef914d9/ops/example-summary.json">Drill JSON</a>
+  <a href="https://github.com/agammann/hush/blob/39dc523bfa3fe6383a68906597deb2aacef914d9/ops/README.md">Loss evidence</a></div>
+</footer>
+<script>
+const byId = id => document.getElementById(id);
+const phases = document.querySelectorAll('.mode button');
+const slider = byId('step');
+// Selected fields from ops/example-summary.json.
+const runs = [
+  {phase:'baseline', outcome:'passed', nodeExit:0, steps:27},
+  {phase:'loss', outcome:'expected-loss', nodeExit:1, steps:17},
+  {phase:'recovery', outcome:'passed', nodeExit:0, steps:27}
+];
+const edit = 'edited offline';
+const older = 'old backup fixture';
+// One row per action in examples/demo.js. Checks use the exact expected substring.
+const steps = [
+  ['goto','Open the sample','Chromium opens the synthetic notes page.'],
+  ['serviceWorkerReady','Wait for offline support','The service worker controls the page.'],
+  ['fill','Type the first note','Enter “seed” in #note.'],
+  ['click','Save the first note','Click #save to store the draft.'],
+  ['expectText','Check the saved note','seed'],
+  ['offline','Go offline','Network emulation switches to offline.'],
+  ['fill','Edit while offline','Type “edited offline” in #note. The saved value is still “seed”.'],
+  ['click','Save while offline','Click #save to replace “seed” with the offline edit.'],
+  ['reload','Reload while offline','Refresh the page without reconnecting.'],
+  ['expectText','Check the offline reload',edit],
+  ['restart','Restart Chromium','Reopen the same profile with offline emulation still on.'],
+  ['expectText','Check after restart',edit],
+  ['offline','Reconnect','Network emulation returns to online.'],
+  ['switchBuild','Make build 2 available','The switch succeeds. The open page still shows build 1.'],
+  ['reload','Load the upgrade','Reload the page to open build 2.'],
+  ['expectText','Verify the build','build 2'],
+  ['expectText','Check after upgrade',edit],
+  ['export','Export the note','Capture the version 1 download from #export as backup.bin.'],
+  ['import','Restore the export','Open a fresh profile and load backup.bin through #import.'],
+  ['expectText','Check the restored note',edit],
+  ['restart','Restart the new profile','Reopen Chromium with the imported note.'],
+  ['expectText','Check after restore and restart',edit],
+  ['import','Load the older backup','Import note-v1.json into another fresh profile. Both backups use version 1.'],
+  ['expectText','Check the older backup',older],
+  ['restart','Restart the third profile','Reopen the profile containing the older backup.'],
+  ['expectText','Check the older note after restart',older],
+  ['screenshot','Capture the final page','The run saved step-27.png. This replay shows the note from the preceding check.']
+];
+const jumps = [['Save',5],['Offline',10],['Restart',12],['Upgrade',17],['Export',18],['Restore',22],['Older',26],['Capture',27]];
+let phase = 0;
+const links = jumps.map(([label, number]) => {
+  const button = document.createElement('button');
+  const num = document.createElement('span');
+  num.className = 'num';
+  num.textContent = String(number).padStart(2,'0');
+  button.append(num,label);
+  button.onclick = () => render(number);
+  byId('jumps').append(button);
+  return button;
+});
+function render(n) {
+  const run = runs[phase];
+  const [action, heading, value] = steps[n-1];
+  const failed = phase === 1 && n === 17;
+  const checking = action === 'expectText';
+  const target = n === 16 ? 'h1' : '#value';
+  const pending = phase === 1 && (n === 15 || n === 16);
+  slider.max = run.steps;
+  slider.value = n;
+  slider.setAttribute('aria-valuetext', n + ' · ' + heading);
+  byId('prev').disabled = n === 1;
+  byId('next').disabled = n === run.steps;
+  phases.forEach((button,i) => button.setAttribute('aria-pressed', i === phase));
+  const current = jumps.findIndex(([,end]) => n <= end);
+  links.forEach((button,i) => {
+    button.disabled = jumps[i][1] > run.steps;
+    if (i === current) button.setAttribute('aria-current','step');
+    else button.removeAttribute('aria-current');
+  });
+  document.body.classList.toggle('loss',failed);
+  byId('index').textContent = 'Step ' + n + ' of ' + run.steps;
+  byId('status').textContent = failed ? 'Failed' : 'Passed';
+  byId('heading').textContent = heading;
+  byId('profile').textContent = n < 19 ? 'Original profile' : n < 23 ? 'Fresh profile' : 'Third profile';
+  byId('build').textContent = n < 15 ? 'Build 1' : 'Build 2';
+  byId('network').textContent = n >= 6 && n <= 12 ? 'Offline' : 'Online';
+  byId('label').textContent = failed ? 'Stored note' : checking && n !== 16 ? 'Matched note text' : 'Note replay';
+  byId('note').textContent = failed ? 'Note absent' : pending ? 'Awaiting check' :
+    n < 4 ? 'No saved note' : n < 8 ? 'seed' : n < 23 ? edit : older;
+  const proof = failed ? 'Timed out waiting for “edited offline”. The display exists but is empty. The run stops before export.' :
+    checking ? 'The visible text in ' + target + ' contained “' + value + '”.' : value;
+  byId('proof').textContent = (phase === 2 ? 'Fresh run with loss turned off. ' : '') + proof;
+  byId('action').textContent = failed ? 'noteAbsent = true\ndisplayEmpty = true' : action + (checking ? ' · ' + target : '');
+  byId('summary').textContent = 'Drill evidence · ' + run.outcome + ' · Node exit ' + run.nodeExit;
+  byId('record').textContent = JSON.stringify(run,null,2);
+  byId('explain').textContent = [
+    'All 27 actions passed, including both fresh-profile imports.',
+    'The drill requires a timeout at step 17 with both noteAbsent and displayEmpty true. A missing display would fail the drill. These flags are required by the classifier and are omitted from the saved phase summary.',
+    'A new 27-step run passed with loss injection off. The lost session stays lost.'
+  ][phase];
+}
+phases.forEach((button,i) => button.onclick = () => {
+  phase = i;
+  render(i === 2 ? 22 : 17);
+});
+slider.oninput = () => render(slider.valueAsNumber);
+byId('prev').onclick = () => render(slider.valueAsNumber - 1);
+byId('next').onclick = () => render(slider.valueAsNumber + 1);
+byId('reset').onclick = () => {
+  phase = 0;
+  document.querySelector('details').open = false;
+  render(17);
+};
+render(17);
+</script>
+</body>
+</html>
+<!--
+MIT License
+
+Copyright (c) 2026 Hush contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-->
