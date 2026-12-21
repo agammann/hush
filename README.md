@@ -4,7 +4,9 @@
 
 Hush checks whether browser data survives an offline edit, a restart, an app upgrade and a backup restore. A Playwright recipe drives Chromium and records the first failing step in an HTML report and a JSON file.
 
-[See a 27-step report](examples/sample-report.md) · [Run the PowerShell recovery drill](ops/README.md) · [Try a six-step recipe](#try-a-six-step-recipe)
+Did the offline edit survive? After a restart, upgrade and restore into a fresh browser profile, the sample note still read **`edited offline`**.
+
+[See all 27 passing Chromium checks](examples/sample-report.md) · [Run the PowerShell recovery drill](ops/README.md) · [Try a six-step recipe](#try-a-six-step-recipe)
 
 ## Run the demo
 
