@@ -59,7 +59,7 @@ test('expectText ignores transparent descendants without losing visible matches'
   const chromium = {async launchPersistentContext(...args) {
     const context = await createRequire(import.meta.url)('playwright').chromium.launchPersistentContext(...args);
     await context.pages()[0].setContent(`
-      <div id="result">Saved<span style="opacity:0">edited offline</span></div>
+      <div id="result">Saved<span style="opacity:0">edited offline</span><span style="color:transparent">edited offline</span></div>
       <div id="mixed"><span style="opacity:0">edited offline</span>edited <b>offline</b></div>
       <div id="spaced">edited <span style="opacity:0"><b>old</b></span> offline</div>
       <div id="wrapper" style="display:contents">edited <b>offline</b></div>`);

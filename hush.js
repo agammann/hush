@@ -71,7 +71,8 @@ function hasVisibleText({selector, value}) {
     let filtered = false;
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
-        if (style.visibility !== 'visible' || style.fontSize === '0px') {
+        if (style.visibility !== 'visible' || style.fontSize === '0px' ||
+            /^rgba\(.*, 0\)$/.test(style.webkitTextFillColor)) {
           filtered = true;
           continue;
         }
