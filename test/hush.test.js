@@ -55,6 +55,25 @@ test('expectText checks visible text through display:contents', t => workspace(a
   assert.deepEqual(report.steps.map(s => s.status), ['passed', 'passed', 'failed']);
   assert.equal(report.steps[2].detail, 'Timed out waiting for the expected text.');
 }));
+test('expectText ignores transparent descendants without losing visible matches', t => workspace(async (root, output) => {
+  const chromium = {async launchPersistentContext(...args) {
+    const context = await createRequire(import.meta.url)('playwright').chromium.launchPersistentContext(...args);
+    await context.pages()[0].setContent(`
+      <div id="result">Saved<span style="opacity:0">edited offline</span></div>
+      <div id="mixed"><span style="opacity:0">edited offline</span>edited <b>offline</b></div>
+      <div id="spaced">edited <span style="opacity:0"><b>old</b></span> offline</div>
+      <div id="wrapper" style="display:contents">edited <b>offline</b></div>`);
+    return context;
+  }};
+  const check = (selector, value) => ({action:'expectText', selector, value});
+  const report = await run({name:'offline edit', steps:[
+    check('#result', 'Saved'), check('#mixed', 'edited offline'), check('#wrapper', 'ited off'),
+    check('#spaced', 'edited offline'), check('#result', 'edited offline'), {action:'screenshot'},
+  ]}, {output, chromium});
+  if (report.status === 'environment-blocked') return t.skip('Chromium unavailable');
+  assert.deepEqual(report.steps.map(s => s.status), ['passed', 'passed', 'passed', 'passed', 'failed']);
+  assert.equal(report.steps[4].detail, 'Timed out waiting for the expected text.');
+}));
 test('writes blocked setup report',()=>workspace(async(root,out)=>{const r=await run(recipe,{output:out,chromium:blocked});assert.equal(r.status,'environment-blocked');assert.equal(JSON.parse(await readFile(path.join(out,'report.json'))).status,r.status)}));
 test('classifies only known restrictions as blocked',()=>{assert.equal(classifyError('setup',Error('spawn chromium EPERM')),'environment-blocked');assert.equal(classifyError('journey',Error('net::ERR_NETWORK_ACCESS_DENIED'),'goto'),'environment-blocked');assert.equal(classifyError('setup',Error('bug')),'failed');assert.equal(classifyError('evidence',Error('spawn chromium EPERM')),'failed');assert.equal(classifyError('journey',Error('net::ERR_NETWORK_ACCESS_DENIED'),'screenshot'),'failed');assert.equal(classifyError('journey',Error('assertion timed out'),'expectText'),'failed')});
 test('missing Chromium blocks launch but not unrelated failures', () => workspace(async (root, out) => {

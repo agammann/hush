@@ -45,6 +45,55 @@ export function classifyError(stage, error, action) {
   if (stage === 'journey' && ['goto','reload','restart','import'].includes(action) && /\bnet::ERR_NETWORK_ACCESS_DENIED\b/.test(message)) return 'environment-blocked';
   return 'failed';
 }
+
+// Runs in the page on each poll. A visible box can still contain transparent
+// text, and a display:contents wrapper has no box of its own.
+function hasVisibleText({selector, value}) {
+  const element = document.querySelector(selector);
+  if (!element) return false;
+  const style = getComputedStyle(element);
+  if (style.display !== 'contents' && !element.checkVisibility({visibilityProperty:true, opacityProperty:true})) return false;
+
+  function hidden(node, style) {
+    if (style.display === 'none' || style.opacity === '0' || style.contentVisibility === 'hidden') return true;
+    if (style.display === 'contents' || style.overflow === 'visible') return false;
+    const box = node.getBoundingClientRect();
+    return !box.width || !box.height;
+  }
+  for (let parent = element; parent; parent = parent.parentElement) {
+    if (hidden(parent, getComputedStyle(parent))) return false;
+  }
+
+  // Use the browser's rendered text for intact subtrees. Only join fragments
+  // ourselves when an invisible descendant would contaminate innerText.
+  function collect(node, style) {
+    const parts = [];
+    let filtered = false;
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        if (style.visibility !== 'visible' || style.fontSize === '0px') {
+          filtered = true;
+          continue;
+        }
+        parts.push(style.whiteSpaceCollapse === 'collapse' ? child.data.replace(/[ \t\r\n]+/g, ' ') : child.data);
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        const childStyle = getComputedStyle(child);
+        if (childStyle.display === 'none') continue;
+        const text = hidden(child, childStyle) ? '' : collect(child, childStyle);
+        if (text !== null) filtered = true;
+        const block = !['inline', 'inline-block', 'contents'].includes(childStyle.display);
+        if (block || child.tagName === 'BR') parts.push('\n');
+        parts.push(text ?? child.innerText ?? '');
+        if (block) parts.push('\n');
+      }
+    }
+    if (!filtered) return null;
+    const text = parts.join('');
+    return style.whiteSpaceCollapse === 'collapse' ? text.replace(/ +/g, ' ') : text;
+  }
+  return (collect(element, style) ?? element.innerText).includes(value);
+}
+
 export async function run(recipe, options = {}) {
   validate(recipe);
   const out = path.resolve(options.output || defaultOutput);
@@ -78,30 +127,7 @@ export async function run(recipe, options = {}) {
             case 'expectText': {
               entry.description = step.description?.trim() || 'Check that the expected text is visible';
               try {
-                await page.waitForFunction(({selector, value}) => {
-                  const element = document.querySelector(selector);
-                  const visibility = {visibilityProperty:true, opacityProperty:true};
-                  if (element?.checkVisibility(visibility)) return element.innerText.includes(value);
-                  if (!element || getComputedStyle(element).display !== 'contents') return false;
-
-                  // A contents wrapper has no box. Check its enclosing box for hidden ancestors.
-                  let box = element.parentElement;
-                  while (box && getComputedStyle(box).display === 'contents') {
-                    if (getComputedStyle(box).opacity === '0') return false;
-                    box = box.parentElement;
-                  }
-                  if (!box?.checkVisibility(visibility) || !element.innerText.includes(value)) return false;
-
-                  // innerText can include transparent text. Follow only children containing the match.
-                  const visibleMatch = node => {
-                    const style = getComputedStyle(node);
-                    if (style.opacity === '0' || style.contentVisibility === 'hidden') return false;
-                    const matches = Array.from(node.children).filter(child =>
-                      child.innerText?.includes(value) && getComputedStyle(child).display !== 'none');
-                    return !matches.length || matches.some(visibleMatch);
-                  };
-                  return visibleMatch(element);
-                }, {selector:step.selector, value:step.value}, {timeout:5000});
+                await page.waitForFunction(hasVisibleText, {selector:step.selector, value:step.value}, {timeout:5000});
               } catch (error) {
                 // Only in-process recipes can opt in. Preserve the assertion if readback fails.
                 const timedOut = error instanceof require('playwright').errors.TimeoutError;
