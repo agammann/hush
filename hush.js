@@ -80,8 +80,27 @@ export async function run(recipe, options = {}) {
               try {
                 await page.waitForFunction(({selector, value}) => {
                   const element = document.querySelector(selector);
-                  return element?.checkVisibility({visibilityProperty:true, opacityProperty:true})
-                    && element.innerText.includes(value);
+                  const visibility = {visibilityProperty:true, opacityProperty:true};
+                  if (element?.checkVisibility(visibility)) return element.innerText.includes(value);
+                  if (!element || getComputedStyle(element).display !== 'contents') return false;
+
+                  // A contents wrapper has no box. Check its enclosing box for hidden ancestors.
+                  let box = element.parentElement;
+                  while (box && getComputedStyle(box).display === 'contents') {
+                    if (getComputedStyle(box).opacity === '0') return false;
+                    box = box.parentElement;
+                  }
+                  if (!box?.checkVisibility(visibility) || !element.innerText.includes(value)) return false;
+
+                  // innerText can include transparent text. Follow only children containing the match.
+                  const visibleMatch = node => {
+                    const style = getComputedStyle(node);
+                    if (style.opacity === '0' || style.contentVisibility === 'hidden') return false;
+                    const matches = Array.from(node.children).filter(child =>
+                      child.innerText?.includes(value) && getComputedStyle(child).display !== 'none');
+                    return !matches.length || matches.some(visibleMatch);
+                  };
+                  return visibleMatch(element);
                 }, {selector:step.selector, value:step.value}, {timeout:5000});
               } catch (error) {
                 // Only in-process recipes can opt in. Preserve the assertion if readback fails.
