@@ -78,7 +78,11 @@ export async function run(recipe, options = {}) {
             case 'expectText': {
               entry.description = step.description?.trim() || 'Check that the expected text is visible';
               try {
-                await page.waitForFunction(({selector,value}) => document.querySelector(selector)?.innerText.includes(value), {selector:step.selector,value:step.value}, {timeout:5000});
+                await page.waitForFunction(({selector, value}) => {
+                  const element = document.querySelector(selector);
+                  return element?.checkVisibility({visibilityProperty:true, opacityProperty:true})
+                    && element.innerText.includes(value);
+                }, {selector:step.selector, value:step.value}, {timeout:5000});
               } catch (error) {
                 // Only in-process recipes can opt in. Preserve the assertion if readback fails.
                 const timedOut = error instanceof require('playwright').errors.TimeoutError;
