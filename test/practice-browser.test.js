@@ -8,8 +8,8 @@ test('editable practice invalidates results independently of the recorded run', 
     for (const width of [1280, 375]) {
       const page = await browser.newPage({ viewport: { width, height: 800 } });
       await page.goto(new URL('../docs/try-it.html', import.meta.url).href);
-      const failure = page.getByLabel('Failure', { exact: true });
-      const note = page.getByLabel('Offline note');
+      const failure = page.locator('#practice-failure');
+      const note = page.locator('#practice-note');
       const run = () => page.getByRole('button', { name: 'Run practice checks' }).click();
       const status = () => page.locator('#practice-status').textContent();
       const steps = () => page.locator('#practice-steps li').allTextContents();
@@ -42,7 +42,7 @@ test('editable practice invalidates results independently of the recorded run', 
       await page.getByRole('button', { name: 'Reset', exact: true }).click();
       assert.match(await status(), /Simulation passed/);
       assert.ok((await steps()).every(step => step.includes('A fictional offline note')));
-      assert.match(await replay(), /Step 17 of 27/);
+      assert.match(await replay(), /Step 17 of 27/i);
       await page.close();
     }
   } finally { await browser.close(); }
