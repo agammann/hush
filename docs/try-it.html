@@ -265,6 +265,12 @@ function practiceRun(){
   }
   byId('practice-status').textContent=stopped?'Simulated failure · drill stops at the first failed check.':'Simulation passed · note preserved through restore.';
 }
+function invalidatePractice(){
+  byId('practice-steps').replaceChildren();
+  byId('practice-status').textContent='Inputs changed. Run practice checks again to see current results.';
+}
+practiceNote.oninput=invalidatePractice;
+practiceFailure.onchange=invalidatePractice;
 byId('practice-run').onclick=practiceRun;
 byId('reset').addEventListener('click',()=>{practiceNote.value=practiceNote.defaultValue;practiceFailure.value='none';practiceRun();});
 practiceRun();
