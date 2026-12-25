@@ -80,6 +80,7 @@ footer a { display:inline-block; margin-right:14px }
   #proof { margin-top:12px }
 }
 @media(max-width:370px) { #jumps { grid-template-columns:repeat(3,1fr) } .mode button { padding-inline:4px } }
+.practice{margin:24px 0;padding:16px;border:1px solid currentColor;border-radius:12px}.practice label{display:block;margin:8px 0}.practice input,.practice select{display:block;width:100%;font:inherit;padding:8px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:6px}
 </style>
 </head>
 <body>
@@ -127,6 +128,10 @@ footer a { display:inline-block; margin-right:14px }
     <pre id="record"></pre>
     <p id="explain"></p>
   </details>
+<section class="practice"><h2>Practice a synthetic storage failure</h2><p>This is an editable model, not a replay of recorded Chromium evidence. It stores nothing beyond this tab.</p>
+<label>Offline note<input id="practice-note" maxlength="200" value="A fictional offline note" autocomplete="off"></label>
+<label>Failure<select id="practice-failure"><option value="none">None</option><option value="save">Offline save lost</option><option value="upgrade">Upgrade loses storage</option><option value="restore">Backup restore fails</option></select></label>
+<button id="practice-run">Run practice checks</button><ol id="practice-steps"></ol><strong id="practice-status" role="status"></strong></section>
 </main>
 <footer>
   Chromium replay reconstructed from the recipe and saved results. The fictional note illustrates the recipe state. Only text checks verify substrings. Recovery uses fresh data. No browser restart or storage operation runs here.
@@ -242,6 +247,27 @@ byId('reset').onclick = () => {
   render(17);
 };
 render(17);
+
+const practiceNote=byId('practice-note'), practiceFailure=byId('practice-failure');
+function practiceRun(){
+  const note=practiceNote.value;
+  const failure=practiceFailure.value;
+  const checks=[['Offline save','save'],['Restart',''],['Upgrade','upgrade'],['Backup restore','restore']];
+  byId('practice-steps').replaceChildren();
+  let stopped=false;
+  for(const [label,stage] of checks){
+    const li=document.createElement('li');
+    if(stopped)li.textContent=label+' · not run';
+    else if(stage&&failure===stage){li.textContent=label+' · failed: note missing';stopped=true;}
+    else li.textContent=label+' · note preserved: '+(note||'(empty note)');
+    byId('practice-steps').append(li);
+  }
+  byId('practice-status').textContent=stopped?'Simulated failure · drill stops at the first failed check.':'Simulation passed · note preserved through restore.';
+}
+byId('practice-run').onclick=practiceRun;
+byId('reset').addEventListener('click',()=>{practiceNote.value=practiceNote.defaultValue;practiceFailure.value='none';practiceRun();});
+practiceRun();
+
 </script>
 </body>
 </html>
