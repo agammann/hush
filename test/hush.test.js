@@ -64,6 +64,38 @@ test('expectValue checks the exact live value after editing and clearing a texta
     description:'Check the whole note', detail:'Timed out waiting for the expected value.'});
   assert.doesNotMatch(JSON.stringify(report) + await readFile(path.join(output, 'report.html'), 'utf8'), /#note|edited/);
 }));
+const selectBrowser = {async launchPersistentContext(...args) {
+  const context = await createRequire(import.meta.url)('playwright').chromium.launchPersistentContext(...args);
+  await context.pages()[0].setContent(`
+    <p>Status: <select id="status"><option value="d" selected>Draft</option>
+      <option value="p">Published</option><option value="r" label="In review">Internal</option></select> today</p>
+    <button onclick="document.querySelector('#status').value='r'">Review</button>
+    <div><select style="visibility:hidden"><option>Internal</option></select>
+      <select size="1"><option label="">Fallback</option></select></div>
+    <select multiple><option>One</option><option>Two</option></select>
+    <select size="2"><option selected>First</option><option>Second</option></select>`);
+  return context;
+}};
+test('expectText excludes unselected dropdown options from paragraph text', t => workspace(async (root, output) => {
+  const check = value => ({action:'expectText', selector:'p', value});
+  const report = await run({name:'status', steps:[check('Draft'), check('Published')]}, {output, chromium:selectBrowser});
+  if (report.status === 'environment-blocked') return t.skip('Chromium unavailable');
+  assert.deepEqual(report.steps.map(s => s.status), ['passed', 'failed']);
+  assert.equal(report.steps[1].detail, 'Timed out waiting for the expected text.');
+}));
+test('expectText uses the live dropdown label and keeps listbox text', t => workspace(async (root, output) => {
+  const check = (selector, value) => ({action:'expectText', selector, value});
+  const report = await run({name:'labels', steps:[
+    check('p', 'Status: Draft today'), {action:'click', selector:'button'},
+    check('#status', 'In review'), check('p', 'Status: In review today'),
+    {action:'expectValue', selector:'#status', value:'r'},
+    check('div', 'Fallback'), check('[multiple]', 'Two'), check('[size="2"]', 'Second'),
+    check('body', 'Internal'),
+  ]}, {output, chromium:selectBrowser});
+  if (report.status === 'environment-blocked') return t.skip('Chromium unavailable');
+  assert.equal(report.steps.length, 9);
+  assert.equal(report.steps[8].detail, 'Timed out waiting for the expected text.');
+}));
 test('expectText checks visible text through display:contents', t => workspace(async (root, output) => {
   const chromium = {async launchPersistentContext(...args) {
     const context = await createRequire(import.meta.url)('playwright').chromium.launchPersistentContext(...args);
@@ -112,6 +144,16 @@ test('missing Chromium blocks launch but not unrelated failures', () => workspac
   for (const action of ['restart','import']) assert.equal(classifyError('journey',error,action), report.status);
   assert.equal(classifyError('journey',error,'expectText'), 'failed');
   assert.equal(classifyError('setup',Error('ENOENT: missing fixture')), 'failed');
+}));
+test('CLI accepts a UTF-8 BOM before recipe JSON', () => workspace(async (root, output) => {
+  const cli = fileURLToPath(new URL('../cli.js', import.meta.url));
+  await writeFile(path.join(root, 'recipe.json'), '\uFEFF' + JSON.stringify(recipe));
+  const result = spawnSync(process.execPath, [cli, 'recipe.json', output], {
+    cwd:root, encoding:'utf8', timeout:10000,
+    env:{...process.env, PLAYWRIGHT_BROWSERS_PATH:path.join(root, 'empty-browsers')},
+  });
+  assert.equal(result.stdout, 'environment-blocked: x\n');
+  assert.equal(JSON.parse(await readFile(path.join(output, 'report.json'))).name, recipe.name);
 }));
 test('CLI prints a relative report path only after writing evidence', () => workspace(async root => {
   const cli = fileURLToPath(new URL('../cli.js', import.meta.url));

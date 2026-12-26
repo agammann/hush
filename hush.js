@@ -70,15 +70,20 @@ function hasVisibleText({selector, value}) {
     if (hidden(parent, getComputedStyle(parent))) return false;
   }
 
-  // Use the browser's rendered text for intact subtrees. Only join fragments
-  // ourselves when an invisible descendant would contaminate innerText.
+  // Use the browser's rendered text for intact subtrees.
   function collect(node, style) {
+    const textHidden = style.visibility !== 'visible' || style.fontSize === '0px' ||
+      /^rgba\(.*, 0\)$/.test(style.webkitTextFillColor);
+    // Chromium includes every option in innerText even for a closed dropdown.
+    if (node instanceof HTMLSelectElement && !node.multiple && node.size <= 1) {
+      const option = node.selectedOptions[0];
+      return textHidden || !option ? '' : option.label || option.text;
+    }
     const parts = [];
     let filtered = false;
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
-        if (style.visibility !== 'visible' || style.fontSize === '0px' ||
-            /^rgba\(.*, 0\)$/.test(style.webkitTextFillColor)) {
+        if (textHidden) {
           filtered = true;
           continue;
         }
