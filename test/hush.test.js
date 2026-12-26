@@ -38,6 +38,32 @@ test('text checks describe the assertion without exposing inputs or browser erro
   assert.match(markup, /failed<\/b> expectText — Note after restart/);
   assert.doesNotMatch(json + markup + reportSummary(report), /synthetic-selector|synthetic-value/);
 }));
+test('expectValue validates the selector, value and optional description', () => {
+  const check = fields => validate({name:'x', steps:[{action:'expectValue', ...fields}]});
+  assert.throws(() => check({value:''}), /selector/);
+  assert.throws(() => check({selector:'input', value:0}), /value required/);
+  assert.throws(() => check({selector:'input', value:'', description:42}), /description/);
+});
+test('expectValue checks the exact live value after editing and clearing a textarea', t => workspace(async (root, output) => {
+  const chromium = {async launchPersistentContext(...args) {
+    const context = await createRequire(import.meta.url)('playwright').chromium.launchPersistentContext(...args);
+    await context.pages()[0].setContent('<textarea id="note">original</textarea>');
+    return context;
+  }};
+  const fill = value => ({action:'fill', selector:'#note', value});
+  const check = value => ({action:'expectValue', selector:'#note', value});
+  const report = await run({name:'edit', steps:[
+    fill(''), check(''), fill('edited offline'), check('edited offline'),
+    {...check('edited'), description:'  Check the whole note  '}, {action:'screenshot'},
+  ]}, {output, chromium});
+  if (report.status === 'environment-blocked') return t.skip('Chromium unavailable');
+  assert.equal(report.status, 'failed');
+  assert.deepEqual(report.steps.map(s => s.status), ['passed', 'passed', 'passed', 'passed', 'failed']);
+  assert.equal(report.steps[1].description, 'Check that the control has the expected value');
+  assert.deepEqual(report.steps[4], {index:5, action:'expectValue', status:'failed',
+    description:'Check the whole note', detail:'Timed out waiting for the expected value.'});
+  assert.doesNotMatch(JSON.stringify(report) + await readFile(path.join(output, 'report.html'), 'utf8'), /#note|edited/);
+}));
 test('expectText checks visible text through display:contents', t => workspace(async (root, output) => {
   const chromium = {async launchPersistentContext(...args) {
     const context = await createRequire(import.meta.url)('playwright').chromium.launchPersistentContext(...args);

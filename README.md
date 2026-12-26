@@ -33,7 +33,7 @@ The demo starts a local server on a temporary port, uses a fictional note and sh
 | 18–22 | Export the note, import it into a fresh browser profile and check it again after restart. |
 | 23–27 | Load the [older backup](examples/fixtures/note-v1.json) in another fresh profile, restart and capture the final page. |
 
-Run `npm test` for the Node tests, which use mock browsers and a missing-browser check. The [demo](examples/demo.js) and the [restart recipe](examples/restart.json) run in real Chromium during [CI](.github/workflows/test.yml). To check that an intentionally broken upgrade is detected, run the [PowerShell drill](ops/README.md).
+Run `npm test` after installing Chromium as shown above. The suite uses real headless Chromium as well as mock browsers and a missing-browser check. The [demo](examples/demo.js) and the [restart recipe](examples/restart.json) run in real Chromium during [CI](.github/workflows/test.yml). To check that an intentionally broken upgrade is detected, run the [PowerShell drill](ops/README.md).
 
 ## Find the evidence
 
@@ -81,7 +81,8 @@ Run `node cli.js recipe.json output-directory` with a JSON object containing a `
 | --- | --- |
 | `goto` | `url` opens an HTTP or HTTPS page. |
 | `fill` / `click` | Both take a `selector`. Supply a string `value` for `fill`. |
-| `expectText` | Wait for the selected element’s visible text to contain `value`. Add an optional `description` such as `The saved note survives a restart`. Both reports show this text, so leave out private data. |
+| `expectText` | Wait for the selected element’s visible text to contain `value`. |
+| `expectValue` | Wait for the selected `input`, `textarea` or `select` to have a current `.value` that exactly matches the string `value`. Use `""` to check that a field is empty. |
 | `serviceWorkerReady` | Wait for the service worker to control the page. |
 | `offline` | Set `value` to `true` or `false` to toggle browser network emulation. |
 | `reload` / `restart` | Refresh the page or close and reopen Chromium with the same profile. |
@@ -89,6 +90,8 @@ Run `node cli.js recipe.json output-directory` with a JSON object containing a `
 | `export` | Click a `selector` that triggers a browser download. |
 | `import` | Open a fresh profile, then load the export through a file input `selector`. An optional `fixture` path is relative to the working directory. Later restarts keep this new profile. |
 | `screenshot` | Save a PNG for the current step. |
+
+Use `expectValue` after `fill` because editing a textarea changes its value without changing the text that `expectText` reads. Both assertions accept an optional `description` such as `The saved note survives a restart`. Leave out private data because the description appears in both reports.
 
 ## Interpret a CLI run
 
@@ -104,7 +107,7 @@ If Chromium is missing, run `npx playwright install chromium` from this checkout
 
 ## Scope
 
-Hush tests Chromium with graceful restarts and substring assertions. It cannot establish byte-for-byte integrity, crash recovery, storage eviction behavior, real-device connectivity or OS upgrade behavior. The two sample backups use the same format version.
+Hush tests graceful restarts in Chromium. It checks visible text for substrings and form values for exact matches. It cannot establish byte-for-byte integrity, crash recovery, storage eviction behavior, real-device connectivity or OS upgrade behavior. The two sample backups use the same format version.
 
 ## Related work
 

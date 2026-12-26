@@ -6,12 +6,13 @@ const require = createRequire(import.meta.url);
 
 export function validate(recipe) {
   if (!recipe || typeof recipe.name !== 'string' || !Array.isArray(recipe.steps) || !recipe.steps.length) throw Error('Recipe needs a name and nonempty steps');
-  const supported = ['goto','fill','click','expectText','offline','reload','restart','export','import','screenshot','serviceWorkerReady','switchBuild'];
+  const assertions = ['expectText','expectValue'];
+  const supported = ['goto','fill','click',...assertions,'offline','reload','restart','export','import','screenshot','serviceWorkerReady','switchBuild'];
   for (const [i, s] of recipe.steps.entries()) {
     if (!supported.includes(s.action)) throw Error(`Step ${i+1}: unsupported action ${s.action}`);
-    if (['fill','click','expectText','export','import'].includes(s.action) && typeof s.selector !== 'string') throw Error(`Step ${i+1}: selector required`);
-    if (['fill','expectText'].includes(s.action) && typeof s.value !== 'string') throw Error(`Step ${i+1}: value required`);
-    if (s.action === 'expectText' && s.description !== undefined && typeof s.description !== 'string') throw Error(`Step ${i+1}: description must be a string`);
+    if (['fill','click',...assertions,'export','import'].includes(s.action) && typeof s.selector !== 'string') throw Error(`Step ${i+1}: selector required`);
+    if (['fill',...assertions].includes(s.action) && typeof s.value !== 'string') throw Error(`Step ${i+1}: value required`);
+    if (assertions.includes(s.action) && s.description !== undefined && typeof s.description !== 'string') throw Error(`Step ${i+1}: description must be a string`);
     if (s.action === 'switchBuild' && !/^https?:\/\//.test(s.url ?? '')) throw Error(`Step ${i+1}: switchBuild http(s) URL required`);
     if (s.action === 'goto' && !/^https?:\/\//.test(s.url ?? '')) throw Error(`Step ${i+1}: http(s) URL required`);
     if (s.action === 'offline' && typeof s.value !== 'boolean') throw Error(`Step ${i+1}: boolean value required`);
@@ -44,6 +45,11 @@ export function classifyError(stage, error, action) {
   if (stage === 'setup' && /\bspawn\b[^\n]*\bEPERM\b/.test(message)) return 'environment-blocked';
   if (stage === 'journey' && ['goto','reload','restart','import'].includes(action) && /\bnet::ERR_NETWORK_ACCESS_DENIED\b/.test(message)) return 'environment-blocked';
   return 'failed';
+}
+
+function hasValue({selector, value}) {
+  const element = document.querySelector(selector);
+  return element?.matches('input, textarea, select') && element.value === value;
 }
 
 // Runs in the page on each poll. A visible box can still contain transparent
@@ -125,10 +131,14 @@ export async function run(recipe, options = {}) {
             case 'goto': await page.goto(step.url,{waitUntil:'load',timeout:10000}); break;
             case 'fill': await page.locator(step.selector).fill(step.value,{timeout:5000}); break;
             case 'click': await page.locator(step.selector).click({timeout:5000}); break;
-            case 'expectText': {
-              entry.description = step.description?.trim() || 'Check that the expected text is visible';
+            case 'expectText':
+            case 'expectValue': {
+              const isValue = step.action === 'expectValue';
+              entry.description = step.description?.trim() || (isValue
+                ? 'Check that the control has the expected value'
+                : 'Check that the expected text is visible');
               try {
-                await page.waitForFunction(hasVisibleText, {selector:step.selector, value:step.value}, {timeout:5000});
+                await page.waitForFunction(isValue ? hasValue : hasVisibleText, {selector:step.selector, value:step.value}, {timeout:5000});
               } catch (error) {
                 // Only in-process recipes can opt in. Preserve the assertion if readback fails.
                 const timedOut = error instanceof require('playwright').errors.TimeoutError;
@@ -136,7 +146,8 @@ export async function run(recipe, options = {}) {
                   try { entry.timeoutEvidence = await step.readTimeoutEvidence(page, step); } catch {}
                 }
                 // Browser errors can repeat a selector or page content.
-                throw Error(timedOut ? 'Timed out waiting for the expected text.' : 'Could not check the expected text.');
+                const subject = isValue ? 'value' : 'text';
+                throw Error(timedOut ? `Timed out waiting for the expected ${subject}.` : `Could not check the expected ${subject}.`);
               }
               break;
             }
